@@ -10,7 +10,7 @@ const DESKTOP_VIEWPORT = "width=1280";
 const listeners = new Set<() => void>();
 let current: LayoutMode | null = null;
 
-function isSmallScreen(): boolean {
+export function isSmallScreen(): boolean {
   // screen.width stays the device width even after the viewport is widened for the PC format.
   return Math.min(window.screen.width, window.screen.height) < 768;
 }

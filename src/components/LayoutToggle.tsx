@@ -1,10 +1,15 @@
 import { Monitor, Smartphone } from "lucide-react";
-import { setLayoutMode, useLayoutMode } from "@/hooks/use-layout-mode";
+import { useEffect, useState } from "react";
+import { isSmallScreen, setLayoutMode, useLayoutMode } from "@/hooks/use-layout-mode";
 
 /** Small icon that switches the game between its phone and PC formats. */
 export function LayoutToggle({ className = "" }: { className?: string }) {
   const mode = useLayoutMode();
+  const [phone, setPhone] = useState(false);
+  useEffect(() => setPhone(isSmallScreen()), []);
   const next = mode === "mobile" ? "pc" : "mobile";
+  // Only phones get the switch; computers always use the PC format.
+  if (!phone) return null;
   return (
     <button
       type="button"
