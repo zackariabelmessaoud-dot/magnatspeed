@@ -1,0 +1,636 @@
+import { BookOpen, Crown, Eye, FastForward, LogOut, RotateCcw, SlidersHorizontal, Volume2, VolumeX } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import cardBackAsset from "@/assets/illustrated-back.webp.asset.json";
+import { canBeatPlay, rankLabel, rankPlayersByScore, suitSymbol, totalScore } from "@/game/engine";
+import type { MatchView } from "@/game/match";
+import { soundEngine } from "@/game/sound";
+import type { GameSettings } from "@/game/types";
+import { Button } from "@/components/ui/button";
+import { PlayingCard } from "./PlayingCard";
+import { RulesModal } from "./RulesModal";
+
+/** What the table needs to show and play a match, solo or online. */
+export interface TableController {
+  view: MatchView;
+  meId: string;
+  online: boolean;
+  /** Host decides when the next round starts and closes the exchange summary. */
+  isHost: boolean;
+  /** "main" plays AI seats promptly; "backup" only steps in if the host's screen stalls. */
+  botDriver: "main" | "backup" | "none";
+  busy?: boolean;
+  play: (cardIds: string[]) => void;
+  pass: () => void;
+  exchange: (cardIds: string[]) => void;
+  finishExchange: () => void;
+  nextRound: () => void;
+  runBot: () => void;
+}
+
+interface GameTableProps {
+  controller: TableController;
+  settings: GameSettings;
+  onOpenSettings: () => void;
+  onExit: () => void;
+}
+
+const PANEL_COLORS = ["var(--electric-yellow)", "var(--royal-blue)", "var(--emerald-teal)", "var(--crimson)", "oklch(0.62 0.14 205)"];
+const HIERARCHY_NORMAL = ["3", "4", "5", "6", "7", "8", "9", "10", "V", "D", "R", "A", "2", "★"];
+const HIERARCHY_REV = ["2", "A", "R", "D", "V", "10", "9", "8", "7", "6", "5", "4", "3", "★"];
+
+export function GameTable({ controller, settings, onOpenSettings, onExit }: GameTableProps) {
+  const { view, meId, online, isHost, busy = false } = controller;
+  const { round, players, turnIndex, tablePlay, revolution, roundOver, fallenMagnatId, lastAction } = view;
+  const exchangePhase = view.exchange;
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [banner, setBanner] = useState<string | null>(null);
+  const [fastForward, setFastForward] = useState(false);
+  const [showRules, setShowRules] = useState(false);
+  const [spectator, setSpectator] = useState(false);
+  const [sfxMuted, setSfxMuted] = useState(!settings.soundEffects);
+  const [sfxVol, setSfxVol] = useState(70);
+  const [musicVol, setMusicVol] = useState(55);
+
+  const totalRounds = settings.totalRounds;
+  const sfxEnabled = !sfxMuted;
+  const meIdx = Math.max(0, players.findIndex((p) => p.id === meId));
+  const human = players[meIdx]!;
+  const opponents = [...players.slice(meIdx + 1), ...players.slice(0, meIdx)];
+  const activePlayer = players[turnIndex];
+  const isHumanTurn = Boolean(
+    !exchangePhase && activePlayer?.id === meId && !roundOver && activePlayer.finishOrder === null && !busy,
+  );
+  const pickSetup = exchangePhase?.mode === "pick" ? exchangePhase.setup : null;
+  const isHumanPickingExchange = Boolean(pickSetup) && !busy;
+
+  // Sound and banner for each new thing that happens at the table.
+  const lastSeq = useRef<number | null>(null);
+  const sfxRef = useRef(sfxEnabled);
+  sfxRef.current = sfxEnabled;
+  useEffect(() => {
+    const e = view.event;
+    if (lastSeq.current === e.seq) return;
+    const first = lastSeq.current === null;
+    lastSeq.current = e.seq;
+    setSelectedIds([]);
+    if (e.banner) setBanner(e.banner);
+    if (first) return;
+    const on = sfxRef.current;
+    switch (e.kind) {
+      case "pose":
+        soundEngine.playSfx("pose", on, { count: e.count ?? 1, rank: e.rank ?? 3 });
+        break;
+      case "passe":
+      case "revolution":
+      case "contre-revolution":
+      case "distribution":
+        soundEngine.playSfx(e.kind, on);
+        break;
+      case "fin-partie":
+        soundEngine.playSfx("fin", on);
+        break;
+      case "fin-manche": {
+        const rank = view.players.find((p) => p.id === meId)?.socialRank;
+        soundEngine.playSfx(rank === "Magnat" ? "magnat" : rank === "Mendiant" ? "defaite" : "victoire", on);
+        break;
+      }
+      default:
+        break;
+    }
+  }, [view.event, view.players, meId]);
+
+  useEffect(() => {
+    if (!roundOver) setSpectator(false);
+  }, [roundOver]);
+
+  useEffect(() => {
+    if (!banner) return;
+    const t = window.setTimeout(() => setBanner(null), 1600);
+    return () => window.clearTimeout(t);
+  }, [banner]);
+
+  // AI seats: played after a short pause so everyone can follow.
+  const { botDriver, runBot } = controller;
+  const botTurn = Boolean(!roundOver && !exchangePhase && activePlayer && !activePlayer.isHuman && activePlayer.finishOrder === null);
+  useEffect(() => {
+    if (!botTurn || botDriver === "none") return;
+    const delay = (fastForward ? 260 : 850) + (botDriver === "backup" ? 4000 : 0);
+    const timer = window.setTimeout(runBot, delay);
+    return () => window.clearTimeout(timer);
+  }, [botTurn, botDriver, runBot, fastForward, view.event.seq, turnIndex]);
+
+  const selectedCards = useMemo(
+    () => human.hand.filter((c) => selectedIds.includes(c.id)),
+    [human.hand, selectedIds],
+  );
+
+  const validSelection = useMemo(
+    () => (isHumanTurn ? canBeatPlay(selectedCards, tablePlay, revolution, settings) : null),
+    [isHumanTurn, selectedCards, tablePlay, revolution, settings],
+  );
+
+  const confirmHumanExchange = () => {
+    if (!pickSetup || selectedIds.length !== pickSetup.requiredGiveCount) return;
+    controller.exchange(selectedIds);
+    setSelectedIds([]);
+  };
+
+  const toggleCard = (id: string) => {
+    if (isHumanPickingExchange && pickSetup) {
+      const max = pickSetup.requiredGiveCount;
+      soundEngine.playSfx("tour", sfxEnabled);
+      setSelectedIds((prev) => {
+        if (prev.includes(id)) return prev.filter((x) => x !== id);
+        if (prev.length >= max) return [...prev.slice(1), id];
+        return [...prev, id];
+      });
+      return;
+    }
+    if (!isHumanTurn) return;
+    soundEngine.playSfx("tour", sfxEnabled);
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const sortedStandings = useMemo(() => rankPlayersByScore(players), [players]);
+
+  return (
+    <div className={`p5-royal-table-bg relative flex min-h-screen flex-col justify-between overflow-hidden pb-14 ${settings.animations ? "" : "p5-reduce-motion"}`}>
+      {/* Gold-trimmed dark diagonal geometric accents matching P5R reference */}
+      <div
+        className="pointer-events-none absolute top-0 right-0 h-56 w-[55%] bg-background/95"
+        style={{
+          clipPath: "polygon(18% 0, 100% 0, 100% 78%, 0 38%)",
+          borderBottom: "4px solid var(--royal-gold)",
+        }}
+      />
+      <div
+        className="pointer-events-none absolute bottom-12 left-0 h-44 w-[48%] bg-background/95"
+        style={{
+          clipPath: "polygon(0 25%, 100% 82%, 100% 100%, 0 100%)",
+          borderTop: "4px solid var(--royal-gold)",
+        }}
+      />
+
+      {/* Top HUD Bar */}
+      <header className="relative z-10 flex items-center justify-between border-b-2 border-royal-gold/70 bg-background/95 px-4 py-2.5 sm:px-6">
+        <div>
+          <div className="font-display text-2xl leading-none italic text-foreground">MAGNAT</div>
+          <div className="text-[9px] font-bold tracking-[0.22em] text-muted-foreground">THE CROWN IS YOURS</div>
+        </div>
+
+        <div className="hidden items-center gap-3 text-[11px] font-bold tracking-widest text-muted-foreground sm:flex">
+          <span className="h-2 w-2 rounded-full bg-emerald-teal" />
+          <span>{online ? "TABLE EN LIGNE" : "PARTIE SOLO"}</span>
+          <span>|</span>
+          <span>IA · {settings.difficulty.toUpperCase()}</span>
+          {revolution && (
+            <span className="bg-primary px-2 py-0.5 text-primary-foreground">RÉVOLUTION ACTIVE</span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setSfxMuted((m) => !m)}
+            aria-label="Activer ou couper les effets sonores"
+            className="text-muted-foreground hover:text-foreground"
+          >
+            {sfxMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            aria-label="Ouvrir les paramètres"
+            className="text-muted-foreground hover:text-foreground"
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+          </button>
+        </div>
+      </header>
+
+      {/* Main Table Canvas */}
+      <main className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-between gap-4 p-3 sm:p-5">
+        {/* Audio sliders + Card Hierarchy Bar */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-bold">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setSfxMuted((m) => !m)}
+                className="bg-foreground px-3 py-1 text-background"
+              >
+                EFFETS : {sfxMuted ? "NON" : "OUI"}
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={sfxVol}
+                aria-label="Volume des effets sonores"
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setSfxVol(v);
+                  soundEngine.setSfxVolume(v / 100);
+                }}
+                className="w-24 accent-primary"
+              />
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="bg-foreground px-3 py-1 text-background">MUSIQUE</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={musicVol}
+                aria-label="Volume de la musique"
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setMusicVol(v);
+                  soundEngine.setMusicVolume(v / 100);
+                }}
+                className="w-24 accent-primary"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-1 overflow-x-auto border border-foreground/80 bg-card px-3 py-1.5 text-xs font-bold">
+            <span className="text-[10px] tracking-widest text-muted-foreground">FAIBLE</span>
+            {(revolution ? HIERARCHY_REV : HIERARCHY_NORMAL).map((item) => (
+              <span
+                key={item}
+                className={`font-display px-1 text-sm ${
+                  item === "8" || item === "★" ? "text-primary" : "text-foreground"
+                }`}
+              >
+                {item}
+              </span>
+            ))}
+            <span className="text-[10px] tracking-widest text-muted-foreground">FORT</span>
+          </div>
+        </div>
+
+        {/* Opponents Comic-Panel Row */}
+        <div className="relative grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="col-span-full flex items-center justify-between px-1 text-xs font-bold tracking-widest">
+            <span className="font-display text-xl italic text-foreground">01 / THE TABLE</span>
+            <span className="font-display text-2xl italic text-foreground">
+              MANCHE <span className="text-primary">0{round}</span> / 0{totalRounds}
+            </span>
+          </div>
+
+          {opponents.map((opp, i) => {
+            const isCurrent = players[turnIndex]?.id === opp.id && !roundOver;
+            const bg = PANEL_COLORS[i % PANEL_COLORS.length]!;
+            return (
+              <div
+                key={opp.id}
+                className={`relative overflow-hidden border-2 transition-transform ${
+                  isCurrent ? "scale-[1.02] border-royal-gold ring-2 ring-electric-yellow" : "border-background"
+                }`}
+                style={{ backgroundColor: bg }}
+              >
+                <div className="relative flex h-56 items-center justify-between gap-3 px-3 py-2 sm:h-64">
+                  <div className="p5-badge relative z-10 border-2 border-foreground bg-background px-3 py-2 text-foreground">
+                    <div className="text-[10px] font-bold tracking-widest text-emerald-teal">{opp.name}</div>
+                    <div className="font-display text-sm leading-tight">{opp.socialRank}</div>
+                    <div className="mt-0.5 flex items-baseline gap-1.5 text-[10px] text-muted-foreground">
+                      {(opp.handCount ?? opp.hand.length) > 0 && (
+                        <img src={cardBackAsset.url} alt="Dos de carte" className="h-9 w-auto self-center object-contain" />
+                      )}
+                      <span>Cartes</span>
+                      <span className="font-display text-xl leading-none text-foreground">{opp.handCount ?? opp.hand.length}</span>
+                    </div>
+                  </div>
+
+                  <div className="relative z-10 flex h-full shrink-0 items-center justify-end">
+                    <img
+                      src={opp.character.portrait}
+                      alt={opp.name}
+                      decoding="async"
+                      className="aspect-[8/9] h-full w-auto border-2 border-background bg-background object-cover object-top shadow-[4px_4px_0_oklch(0_0_0/80%)]"
+                    />
+                  </div>
+
+                  {opp.passed && (
+                    <span className="absolute top-2 left-2 z-20 bg-background/95 px-2 py-0.5 text-[10px] font-bold text-primary">
+                      PASSE
+                    </span>
+                  )}
+                  {opp.finishOrder !== null && (
+                    <span className="absolute top-2 left-2 z-20 bg-electric-yellow px-2 py-0.5 text-[10px] font-bold text-background">
+                      #{opp.finishOrder} TERMINÉ
+                    </span>
+                  )}
+                </div>
+                {spectator && opp.hand.length > 0 && (
+                  <div aria-label={`Main de ${opp.name}`} className="flex flex-wrap justify-center gap-2 bg-background/95 p-3">
+                    {opp.hand.map((c) => (
+                      <PlayingCard key={c.id} card={c} inHand disabled />
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Center Play Arena */}
+        <div className="relative flex min-h-44 flex-col items-center justify-center border-2 border-royal-gold/60 bg-background/75 px-4 py-5 backdrop-blur-xs">
+          {banner && !exchangePhase && (
+            <div className="p5-badge absolute top-3 z-20 border-2 border-foreground bg-foreground px-6 py-1.5 text-background">
+              <span className="font-display text-2xl italic tracking-wider sm:text-3xl">{banner}</span>
+            </div>
+          )}
+
+          {exchangePhase?.mode === "pick" && !pickSetup ? (
+            <div className="flex w-full max-w-xl flex-col items-center gap-2 text-center">
+              <div className="bg-electric-yellow px-3 py-0.5 text-[11px] font-bold tracking-widest text-background">
+                ÉCHANGE DE MANCHE {round}
+              </div>
+              <p className="text-sm font-bold text-foreground">
+                En attente de {exchangePhase.waitingNames.join(" et ") || "l’échange"}…
+              </p>
+            </div>
+          ) : exchangePhase?.mode === "pick" && pickSetup ? (
+            <div className="flex w-full max-w-xl flex-col items-center gap-3 text-center">
+              <div className="bg-electric-yellow px-3 py-0.5 text-[11px] font-bold tracking-widest text-background">
+                ÉCHANGE DE MANCHE {round} · VOUS ÊTES {pickSetup.humanRank.toUpperCase()}
+              </div>
+              <p className="text-xs font-bold text-foreground sm:text-sm">
+                {pickSetup.partnerName} vous donne{" "}
+                {pickSetup.requiredGiveCount === 2 ? "ses 2 meilleures cartes" : "sa meilleure carte"} :
+              </p>
+              <div className="flex items-center justify-center gap-2">
+                {pickSetup.incomingCards.map((c) => (
+                  <PlayingCard key={c.id} card={c} compact disabled />
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Sélectionnez{" "}
+                <strong className="text-electric-yellow">
+                  {pickSetup.requiredGiveCount} carte{pickSetup.requiredGiveCount > 1 ? "s" : ""}
+                </strong>{" "}
+                de votre choix dans votre main à lui rendre ({selectedIds.length}/{pickSetup.requiredGiveCount}).
+              </p>
+              <button
+                type="button"
+                disabled={selectedIds.length !== pickSetup.requiredGiveCount}
+                onClick={confirmHumanExchange}
+                className="font-display bg-primary px-6 py-2 text-lg italic tracking-wider text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+              >
+                CONFIRMER L’ÉCHANGE ({selectedIds.length}/{pickSetup.requiredGiveCount})
+              </button>
+            </div>
+          ) : exchangePhase?.mode === "summary" ? (
+            <div className="flex w-full max-w-xl flex-col items-center gap-3 text-center">
+              <div className="bg-electric-yellow px-3 py-0.5 text-[11px] font-bold tracking-widest text-background">
+                ÉCHANGES DE MANCHE {round}
+              </div>
+              <div className="w-full space-y-2 text-left text-xs">
+                {exchangePhase.pairs.map((pair) => (
+                  <div
+                    key={`${pair.highPlayerId}-${pair.lowPlayerId}`}
+                    className="flex flex-wrap items-center justify-between gap-2 border border-border bg-card/90 px-3 py-2"
+                  >
+                    <div>
+                      <span className="font-bold text-foreground">{pair.lowPlayerName}</span>{" "}
+                      <span className="text-muted-foreground">({pair.lowRank})</span> →{" "}
+                      <span className="font-bold text-electric-yellow">{pair.highPlayerName}</span>{" "}
+                      <span className="text-muted-foreground">({pair.highRank})</span>
+                    </div>
+                    <div className="flex items-center gap-2 font-bold">
+                      <span className="text-primary">
+                        Donne : {pair.fromLowCards.map((c) => `${rankLabel(c.rank)}${suitSymbol(c.suit)}`).join(" ")}
+                      </span>
+                      <span className="text-muted-foreground">|</span>
+                      <span className="text-emerald-teal">
+                        Reçoit : {pair.fromHighCards.map((c) => `${rankLabel(c.rank)}${suitSymbol(c.suit)}`).join(" ")}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {isHost ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={controller.finishExchange}
+                className="font-display bg-emerald-teal px-6 py-2 text-lg italic tracking-wider text-background transition-opacity hover:opacity-90"
+              >
+                COMMENCER LA MANCHE {round}
+              </button>
+              ) : (
+                <p className="text-xs font-bold text-muted-foreground">L’hôte va lancer la manche…</p>
+              )}
+            </div>
+          ) : tablePlay ? (
+            <div className="flex flex-col items-center gap-2">
+              <div className="flex items-center justify-center gap-2">
+                {tablePlay.cards.map((c) => (
+                  <PlayingCard key={c.id} card={c} compact disabled />
+                ))}
+              </div>
+              <div className="text-xs font-bold tracking-widest text-muted-foreground">{lastAction}</div>
+            </div>
+          ) : (
+            <div className="text-center">
+              <div className="font-display text-2xl italic text-muted-foreground">TABLE LIBRE</div>
+              <div className="mt-1 text-xs font-semibold text-foreground">{lastAction}</div>
+            </div>
+          )}
+        </div>
+
+        {/* Bottom Player Hand & Controls */}
+        <div className="grid grid-cols-1 items-end gap-4 lg:grid-cols-12">
+          {/* Player Badge */}
+          <div className="flex items-center gap-3 lg:col-span-6">
+            <div className="aspect-[8/9] h-40 shrink-0 overflow-hidden border-2 border-royal-gold shadow-[4px_4px_0_oklch(0_0_0/80%)] sm:h-48 bg-background">
+              <img src={human.character.portrait} alt={human.name} decoding="async" className="h-full w-full object-cover object-top" />
+            </div>
+            <div className="p5-badge border-2 border-foreground bg-primary px-3 py-2 text-primary-foreground">
+              <div className="flex items-center gap-1 text-[10px] font-bold">
+                <Crown className="h-3 w-3 text-electric-yellow" /> VOUS · {human.name}
+              </div>
+              <div className="font-display text-sm">{human.socialRank} · {totalScore(human)} pts</div>
+              <div className="text-[10px] font-bold">Reste {human.hand.length} cartes</div>
+            </div>
+          </div>
+
+          {/* Full-width hand: wrap complete cards instead of scrolling. */}
+          <div className="order-first min-w-0 lg:col-span-12">
+            <div className="mb-1 flex items-center justify-between text-[10px] font-bold tracking-widest text-muted-foreground">
+              <span>VOTRE MAIN</span>
+              {human.finishOrder !== null && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-pressed={spectator}
+                  onClick={() => setSpectator((s) => !s)}
+                  className="flex items-center gap-1 text-electric-yellow"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  {spectator ? "MASQUER LES MAINS" : "MODE SPECTATEUR"}
+                </Button>
+              )}
+            </div>
+            <div data-player-hand className="flex flex-wrap items-end justify-center gap-x-1 gap-y-6 px-1 pt-6 pb-2 sm:justify-start">
+              {human.hand.length > 0 ? (
+                human.hand.map((card) => (
+                  <PlayingCard
+                    key={card.id}
+                    card={card}
+                    inHand
+                    selected={selectedIds.includes(card.id)}
+                    disabled={!isHumanTurn && !isHumanPickingExchange}
+                    onClick={() => toggleCard(card.id)}
+                  />
+                ))
+              ) : (
+                <div className="py-6 text-sm font-bold text-electric-yellow">
+                  Vous avez vidé votre main ! (#{human.finishOrder})
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Action Stack */}
+          <div className="flex flex-col gap-2 lg:col-span-6">
+            <div className="text-xs font-bold tracking-widest text-emerald-teal">
+              {isHumanPickingExchange
+                ? "CHOISISSEZ VOS CARTES"
+                : exchangePhase
+                  ? "ÉCHANGE EN COURS"
+                  : isHumanTurn
+                    ? "À VOUS DE JOUER"
+                    : roundOver
+                      ? "MANCHE TERMINÉE"
+                      : `TOUR DE ${activePlayer?.name ?? "..."}`}
+            </div>
+            <button
+              type="button"
+              disabled={!validSelection}
+              onClick={() => {
+                controller.play(selectedCards.map((c) => c.id));
+                setSelectedIds([]);
+              }}
+              className="font-display w-full bg-emerald-teal py-2.5 text-xl italic tracking-wider text-background transition-opacity hover:opacity-90 disabled:opacity-35"
+            >
+              JOUER
+            </button>
+            <button
+              type="button"
+              disabled={!isHumanTurn || !tablePlay}
+              onClick={() => {
+                controller.pass();
+                setSelectedIds([]);
+              }}
+              className="font-display w-full border border-foreground bg-background py-2 text-lg italic tracking-wider text-foreground transition-colors hover:bg-foreground hover:text-background disabled:opacity-35"
+            >
+              PASSER
+            </button>
+            <div className="grid grid-cols-3 gap-1.5 pt-1 text-[10px] font-bold">
+              <button
+                type="button"
+                onClick={() => setFastForward((f) => !f)}
+                className={`flex items-center justify-center gap-1 border py-1.5 ${
+                  fastForward ? "border-electric-yellow text-electric-yellow" : "border-border text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <FastForward className="h-3 w-3" /> AV. RAP.
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowRules(true)}
+                className="flex items-center justify-center gap-1 border border-border py-1.5 text-muted-foreground hover:text-foreground"
+              >
+                <BookOpen className="h-3 w-3" /> RÈGLES
+              </button>
+              <button
+                type="button"
+                onClick={onExit}
+                className="flex items-center justify-center gap-1 border border-border py-1.5 text-muted-foreground hover:text-primary"
+              >
+                <LogOut className="h-3 w-3" /> QUITTER
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      {/* Round / Match Summary Modal */}
+      {roundOver && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/85 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md border-2 border-foreground bg-background p-6 shadow-[8px_8px_0_var(--crimson)]">
+            <p className="text-[11px] font-bold tracking-[0.2em] text-electric-yellow">
+              {round >= totalRounds ? "CLASSEMENT FINAL" : `MANCHE ${round} / ${totalRounds}`}
+            </p>
+            <h2 className="font-display mt-1 text-4xl italic text-foreground">
+              {round >= totalRounds ? "LE SOUVERAIN DE LA TABLE" : "RÉSULTATS DE LA MANCHE"}
+            </h2>
+
+            <div className="mt-5 space-y-2">
+              {sortedStandings.map((p, idx) => (
+                <div
+                  key={p.id}
+                  className={`flex items-center justify-between border p-2.5 ${
+                    idx === 0 ? "border-electric-yellow bg-primary/20" : "border-border bg-card"
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="font-display text-xl text-electric-yellow">#{idx + 1}</span>
+                    <img src={p.character.portrait} alt={p.name} className="h-12 w-7 bg-background object-contain" />
+                    <div>
+                      <div className="text-sm font-bold text-foreground">{p.name}</div>
+                      <div className="text-[10px] text-muted-foreground">
+                        {p.socialRank}
+                        {fallenMagnatId === p.id && (
+                          <span className="ml-1.5 font-bold text-primary">· CHUTE DU MAGNAT (0 PT CETTE MANCHE)</span>
+                        )}
+                      </div>
+                      {(p.roundScores?.length ?? 0) > 0 && (
+                        <div className="text-[10px] text-muted-foreground">
+                          {p.roundScores.map((pts, i) => `M${i + 1} : ${pts}`).join(" · ")}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="font-display text-xl text-foreground">{totalScore(p)} PTS</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-6 flex gap-2">
+              {isHost ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  controller.nextRound();
+                }}
+                className="font-display flex flex-1 items-center justify-center gap-2 bg-primary py-3 text-xl italic text-primary-foreground"
+              >
+                <RotateCcw className="h-4 w-4" />
+                {round >= totalRounds ? "REJOUER" : `MANCHE ${round + 1}`}
+              </button>
+              ) : (
+                <p className="flex flex-1 items-center text-xs font-bold text-muted-foreground">
+                  L’hôte lance la suite…
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={onExit}
+                className="border border-foreground px-4 py-3 text-xs font-bold text-foreground hover:bg-foreground hover:text-background"
+              >
+                MENU
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showRules && <RulesModal onClose={() => setShowRules(false)} />}
+    </div>
+  );
+}
