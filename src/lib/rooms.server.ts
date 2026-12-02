@@ -102,8 +102,8 @@ export async function createRoom(input: { characterId: string; custom?: CustomLo
     const { error } = await supabaseAdmin.from("rooms").insert({
       code,
       seat_count: input.seatCount,
-      settings: input.settings as unknown as Json,
-      seats: [seat] as unknown as Json,
+      settings: input.settings as unknown as NonNullable<Json>,
+      seats: [seat] as unknown as NonNullable<Json>,
     });
     if (!error) return { code, playerId: seat.id, token: seat.token };
     if (error.code !== "23505") {

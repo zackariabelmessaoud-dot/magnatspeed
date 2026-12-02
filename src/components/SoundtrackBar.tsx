@@ -1,8 +1,11 @@
+import { LayoutToggle } from "@/components/LayoutToggle";
+import { useApplyLayoutViewport } from "@/hooks/use-layout-mode";
 import { Music, Pause, Play, SkipForward } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SOUNDTRACKS, soundEngine } from "@/game/sound";
 
 export function SoundtrackBar() {
+  useApplyLayoutViewport();
   const [trackIndex, setTrackIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
 
@@ -25,6 +28,7 @@ export function SoundtrackBar() {
 
   return (
     <footer className="fixed inset-x-0 bottom-0 z-40 flex h-12 items-center justify-center border-t border-border bg-background/95 px-4">
+      <LayoutToggle className="absolute right-3 top-1/2 h-8 w-8 -translate-y-1/2 justify-center" />
       <div className="flex items-center gap-4">
         <button
           type="button"
