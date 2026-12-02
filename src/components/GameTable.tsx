@@ -5,6 +5,7 @@ import { canBeatPlay, rankLabel, rankPlayersByScore, suitSymbol, totalScore } fr
 import type { MatchView } from "@/game/match";
 import { soundEngine } from "@/game/sound";
 import type { GameSettings } from "@/game/types";
+import { useLayoutMode } from "@/hooks/use-layout-mode";
 import { Button } from "@/components/ui/button";
 import { PlayingCard } from "./PlayingCard";
 import { RulesModal } from "./RulesModal";
@@ -39,6 +40,8 @@ const HIERARCHY_NORMAL = ["3", "4", "5", "6", "7", "8", "9", "10", "V", "D", "R"
 const HIERARCHY_REV = ["2", "A", "R", "D", "V", "10", "9", "8", "7", "6", "5", "4", "3", "★"];
 
 export function GameTable({ controller, settings, onOpenSettings, onExit }: GameTableProps) {
+  const layoutMode = useLayoutMode();
+  const mobile = layoutMode === "mobile";
   const { view, meId, online, isHost, busy = false } = controller;
   const { round, players, turnIndex, tablePlay, revolution, roundOver, fallenMagnatId, lastAction } = view;
   const exchangePhase = view.exchange;
@@ -154,7 +157,12 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
   const sortedStandings = useMemo(() => rankPlayersByScore(players), [players]);
 
   return (
-    <div className={`p5-royal-table-bg relative flex min-h-screen flex-col justify-between overflow-hidden pb-14 ${settings.animations ? "" : "p5-reduce-motion"}`}>
+    <div
+      data-layout={layoutMode}
+      className={`p5-royal-table-bg relative flex flex-col justify-between overflow-hidden ${
+        mobile ? "p5-mobile-table h-dvh pb-12" : "min-h-screen pb-14"
+      } ${settings.animations ? "" : "p5-reduce-motion"}`}
+    >
       {/* Gold-trimmed dark diagonal geometric accents matching P5R reference */}
       <div
         className="pointer-events-none absolute top-0 right-0 h-56 w-[55%] bg-background/95"
@@ -172,10 +180,10 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
       />
 
       {/* Top HUD Bar */}
-      <header className="relative z-10 flex items-center justify-between border-b-2 border-royal-gold/70 bg-background/95 px-4 py-2.5 sm:px-6">
+      <header className={`relative z-10 flex shrink-0 items-center justify-between border-b-2 border-royal-gold/70 bg-background/95 ${mobile ? "px-2 py-1.5" : "px-4 py-2.5 sm:px-6"}`}>
         <div>
-          <div className="font-display text-2xl leading-none italic text-foreground">MAGNAT</div>
-          <div className="text-[9px] font-bold tracking-[0.22em] text-muted-foreground">THE CROWN IS YOURS</div>
+          <div className={`font-display leading-none italic text-foreground ${mobile ? "text-xl" : "text-2xl"}`}>MAGNAT</div>
+          <div className={`font-bold tracking-[0.22em] text-muted-foreground ${mobile ? "text-[7px]" : "text-[9px]"}`}>THE CROWN IS YOURS</div>
         </div>
 
         <div className="hidden items-center gap-3 text-[11px] font-bold tracking-widest text-muted-foreground sm:flex">
@@ -209,10 +217,10 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
       </header>
 
       {/* Main Table Canvas */}
-      <main className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-between gap-4 p-3 sm:p-5">
+      <main className={`relative z-10 mx-auto flex w-full max-w-7xl min-h-0 flex-1 flex-col justify-between ${mobile ? "gap-1.5 overflow-hidden p-2" : "gap-4 p-3 sm:p-5"}`}>
         {/* Audio sliders + Card Hierarchy Bar */}
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-bold">
+        <div className={mobile ? "shrink-0" : "space-y-2"}>
+          <div className={`${mobile ? "hidden" : "flex"} flex-wrap items-center justify-between gap-3 text-xs font-bold`}>
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -253,27 +261,27 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-1 overflow-x-auto border border-foreground/80 bg-card px-3 py-1.5 text-xs font-bold">
-            <span className="text-[10px] tracking-widest text-muted-foreground">FAIBLE</span>
+          <div className={`flex items-center justify-between gap-1 border border-foreground/80 bg-card font-bold ${mobile ? "px-1 py-0.5" : "overflow-x-auto px-3 py-1.5 text-xs"}`}>
+            <span className={`tracking-widest text-muted-foreground ${mobile ? "text-[7px]" : "text-[10px]"}`}>FAIBLE</span>
             {(revolution ? HIERARCHY_REV : HIERARCHY_NORMAL).map((item) => (
               <span
                 key={item}
-                className={`font-display px-1 text-sm ${
+                className={`font-display ${mobile ? "text-[10px]" : "px-1 text-sm"} ${
                   item === "8" || item === "★" ? "text-primary" : "text-foreground"
                 }`}
               >
                 {item}
               </span>
             ))}
-            <span className="text-[10px] tracking-widest text-muted-foreground">FORT</span>
+            <span className={`tracking-widest text-muted-foreground ${mobile ? "text-[7px]" : "text-[10px]"}`}>FORT</span>
           </div>
         </div>
 
         {/* Opponents Comic-Panel Row */}
-        <div className="relative grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="col-span-full flex items-center justify-between px-1 text-xs font-bold tracking-widest">
-            <span className="font-display text-xl italic text-foreground">01 / THE TABLE</span>
-            <span className="font-display text-2xl italic text-foreground">
+        <div className={`relative grid shrink-0 ${mobile ? "grid-cols-3 gap-1" : "grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"}`}>
+          <div className={`col-span-full flex items-center justify-between px-1 font-bold tracking-widest ${mobile ? "text-[8px]" : "text-xs"}`}>
+            <span className={`font-display italic text-foreground ${mobile ? "text-xs" : "text-xl"}`}>01 / THE TABLE</span>
+            <span className={`font-display italic text-foreground ${mobile ? "text-sm" : "text-2xl"}`}>
               MANCHE <span className="text-primary">0{round}</span> / 0{totalRounds}
             </span>
           </div>
@@ -289,20 +297,20 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
                 }`}
                 style={{ backgroundColor: bg }}
               >
-                <div className="relative flex h-56 items-center justify-between gap-3 px-3 py-2 sm:h-64">
-                  <div className="p5-badge relative z-10 border-2 border-foreground bg-background px-3 py-2 text-foreground">
-                    <div className="text-[10px] font-bold tracking-widest text-emerald-teal">{opp.name}</div>
-                    <div className="font-display text-sm leading-tight">{opp.socialRank}</div>
-                    <div className="mt-0.5 flex items-baseline gap-1.5 text-[10px] text-muted-foreground">
+                <div className={`relative flex items-center justify-between ${mobile ? "h-14 gap-1 px-1 py-1" : "h-56 gap-3 px-3 py-2 sm:h-64"}`}>
+                  <div className={`relative z-10 min-w-0 flex-1 border-2 border-foreground bg-background text-foreground ${mobile ? "px-1 py-0.5" : "p5-badge px-3 py-2"}`}>
+                    <div className={`truncate font-bold tracking-widest text-emerald-teal ${mobile ? "text-[7px]" : "text-[10px]"}`}>{opp.name}</div>
+                    <div className={`font-display truncate leading-tight ${mobile ? "text-[9px]" : "text-sm"}`}>{opp.socialRank}</div>
+                    <div className={`mt-0.5 flex items-baseline text-muted-foreground ${mobile ? "gap-1 text-[8px]" : "gap-1.5 text-[10px]"}`}>
                       {(opp.handCount ?? opp.hand.length) > 0 && (
-                        <img src={cardBackAsset.url} alt="Dos de carte" className="h-9 w-auto self-center object-contain" />
+                        <img src={cardBackAsset.url} alt="Dos de carte" className={`${mobile ? "h-4" : "h-9"} w-auto self-center object-contain`} />
                       )}
-                      <span>Cartes</span>
-                      <span className="font-display text-xl leading-none text-foreground">{opp.handCount ?? opp.hand.length}</span>
+                      {!mobile && <span>Cartes</span>}
+                      <span className={`font-display leading-none text-foreground ${mobile ? "text-sm" : "text-xl"}`}>{opp.handCount ?? opp.hand.length}</span>
                     </div>
                   </div>
 
-                  <div className="relative z-10 flex h-full shrink-0 items-center justify-end">
+                  <div className={`relative z-10 flex h-full shrink-0 items-center justify-end ${mobile ? "max-w-10" : ""}`}>
                     <img
                       src={opp.character.portrait}
                       alt={opp.name}
@@ -335,10 +343,10 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
         </div>
 
         {/* Center Play Arena */}
-        <div className="relative flex min-h-44 flex-col items-center justify-center border-2 border-royal-gold/60 bg-background/75 px-4 py-5 backdrop-blur-xs">
+        <div className={`relative flex flex-col items-center justify-center border-2 border-royal-gold/60 bg-background/75 backdrop-blur-xs ${mobile ? "min-h-16 flex-1 overflow-hidden px-2 py-2" : "min-h-44 px-4 py-5"}`}>
           {banner && !exchangePhase && (
             <div className="p5-badge absolute top-3 z-20 border-2 border-foreground bg-foreground px-6 py-1.5 text-background">
-              <span className="font-display text-2xl italic tracking-wider sm:text-3xl">{banner}</span>
+              <span className={`font-display italic tracking-wider ${mobile ? "text-lg" : "text-2xl sm:text-3xl"}`}>{banner}</span>
             </div>
           )}
 
@@ -441,24 +449,24 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
         </div>
 
         {/* Bottom Player Hand & Controls */}
-        <div className="grid grid-cols-1 items-end gap-4 lg:grid-cols-12">
+        <div className={mobile ? "grid shrink-0 grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] items-end gap-x-2 gap-y-1" : "grid grid-cols-1 items-end gap-4 lg:grid-cols-12"}>
           {/* Player Badge */}
-          <div className="flex items-center gap-3 lg:col-span-6">
-            <div className="aspect-[8/9] h-40 shrink-0 overflow-hidden border-2 border-royal-gold shadow-[4px_4px_0_oklch(0_0_0/80%)] sm:h-48 bg-background">
+          <div className={`flex min-w-0 items-center ${mobile ? "gap-1" : "gap-3 lg:col-span-6"}`}>
+            <div className={`aspect-[8/9] shrink-0 overflow-hidden border-2 border-royal-gold bg-background shadow-[4px_4px_0_oklch(0_0_0/80%)] ${mobile ? "h-11" : "h-40 sm:h-48"}`}>
               <img src={human.character.portrait} alt={human.name} decoding="async" className="h-full w-full object-cover object-top" />
             </div>
-            <div className="p5-badge border-2 border-foreground bg-primary px-3 py-2 text-primary-foreground">
-              <div className="flex items-center gap-1 text-[10px] font-bold">
-                <Crown className="h-3 w-3 text-electric-yellow" /> VOUS · {human.name}
+            <div className={`min-w-0 border-2 border-foreground bg-primary text-primary-foreground ${mobile ? "px-1 py-1" : "p5-badge px-3 py-2"}`}>
+              <div className={`flex items-center gap-1 truncate font-bold ${mobile ? "text-[7px]" : "text-[10px]"}`}>
+                <Crown className="h-3 w-3 shrink-0 text-electric-yellow" /> VOUS · {human.name}
               </div>
-              <div className="font-display text-sm">{human.socialRank} · {totalScore(human)} pts</div>
-              <div className="text-[10px] font-bold">Reste {human.hand.length} cartes</div>
+              <div className={`font-display truncate ${mobile ? "text-[10px]" : "text-sm"}`}>{human.socialRank} · {totalScore(human)} pts</div>
+              <div className={`font-bold ${mobile ? "text-[7px]" : "text-[10px]"}`}>Reste {human.hand.length} cartes</div>
             </div>
           </div>
 
           {/* Full-width hand: wrap complete cards instead of scrolling. */}
-          <div className="order-first min-w-0 lg:col-span-12">
-            <div className="mb-1 flex items-center justify-between text-[10px] font-bold tracking-widest text-muted-foreground">
+          <div className={`order-first min-w-0 ${mobile ? "col-span-full" : "lg:col-span-12"}`}>
+            <div className={`flex items-center justify-between font-bold tracking-widest text-muted-foreground ${mobile ? "mb-0.5 text-[8px]" : "mb-1 text-[10px]"}`}>
               <span>VOTRE MAIN</span>
               {human.finishOrder !== null && (
                 <Button
@@ -474,7 +482,7 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
                 </Button>
               )}
             </div>
-            <div data-player-hand className="flex flex-wrap items-end justify-center gap-x-1 gap-y-6 px-1 pt-6 pb-2 sm:justify-start">
+            <div data-player-hand className={`flex flex-wrap items-end justify-center ${mobile ? "content-center gap-x-0.5 gap-y-2 px-0.5 pt-2 pb-1" : "gap-x-1 gap-y-6 px-1 pt-6 pb-2 sm:justify-start"}`}>
               {human.hand.length > 0 ? (
                 human.hand.map((card) => (
                   <PlayingCard
@@ -495,8 +503,8 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
           </div>
 
           {/* Action Stack */}
-          <div className="flex flex-col gap-2 lg:col-span-6">
-            <div className="text-xs font-bold tracking-widest text-emerald-teal">
+          <div className={mobile ? "grid grid-cols-2 gap-1" : "flex flex-col gap-2 lg:col-span-6"}>
+            <div className={`font-bold tracking-widest text-emerald-teal ${mobile ? "col-span-full text-[8px]" : "text-xs"}`}>
               {isHumanPickingExchange
                 ? "CHOISISSEZ VOS CARTES"
                 : exchangePhase
@@ -514,7 +522,7 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
                 controller.play(selectedCards.map((c) => c.id));
                 setSelectedIds([]);
               }}
-              className="font-display w-full bg-emerald-teal py-2.5 text-xl italic tracking-wider text-background transition-opacity hover:opacity-90 disabled:opacity-35"
+              className={`font-display w-full bg-emerald-teal italic tracking-wider text-background transition-opacity hover:opacity-90 disabled:opacity-35 ${mobile ? "py-1 text-sm" : "py-2.5 text-xl"}`}
             >
               JOUER
             </button>
@@ -525,15 +533,15 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
                 controller.pass();
                 setSelectedIds([]);
               }}
-              className="font-display w-full border border-foreground bg-background py-2 text-lg italic tracking-wider text-foreground transition-colors hover:bg-foreground hover:text-background disabled:opacity-35"
+              className={`font-display w-full border border-foreground bg-background italic tracking-wider text-foreground transition-colors hover:bg-foreground hover:text-background disabled:opacity-35 ${mobile ? "py-1 text-sm" : "py-2 text-lg"}`}
             >
               PASSER
             </button>
-            <div className="grid grid-cols-3 gap-1.5 pt-1 text-[10px] font-bold">
+            <div className={`grid grid-cols-3 font-bold ${mobile ? "col-span-full gap-1 text-[7px]" : "gap-1.5 pt-1 text-[10px]"}`}>
               <button
                 type="button"
                 onClick={() => setFastForward((f) => !f)}
-                className={`flex items-center justify-center gap-1 border py-1.5 ${
+                className={`flex items-center justify-center gap-1 border ${mobile ? "py-1" : "py-1.5"} ${
                   fastForward ? "border-electric-yellow text-electric-yellow" : "border-border text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -542,14 +550,14 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
               <button
                 type="button"
                 onClick={() => setShowRules(true)}
-                className="flex items-center justify-center gap-1 border border-border py-1.5 text-muted-foreground hover:text-foreground"
+                className={`flex items-center justify-center gap-1 border border-border text-muted-foreground hover:text-foreground ${mobile ? "py-1" : "py-1.5"}`}
               >
                 <BookOpen className="h-3 w-3" /> RÈGLES
               </button>
               <button
                 type="button"
                 onClick={onExit}
-                className="flex items-center justify-center gap-1 border border-border py-1.5 text-muted-foreground hover:text-primary"
+                className={`flex items-center justify-center gap-1 border border-border text-muted-foreground hover:text-primary ${mobile ? "py-1" : "py-1.5"}`}
               >
                 <LogOut className="h-3 w-3" /> QUITTER
               </button>

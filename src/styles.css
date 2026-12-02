@@ -286,3 +286,9 @@
 .p5-menu-btn-secondary {
   box-shadow: 5px 5px 0 oklch(0 0 0 / 92%);
 }
+
+/* The phone table uses smaller card shadows so two full rows fit above the controls. */
+.p5-mobile-table {
+  --playing-card-shadow: 2px 3px 0 oklch(0 0 0 / 85%);
+  --playing-card-selected-shadow: 0 4px 0 var(--crimson);
+}
