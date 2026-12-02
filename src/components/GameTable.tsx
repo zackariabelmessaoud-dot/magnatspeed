@@ -217,7 +217,7 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
       </header>
 
       {/* Main Table Canvas */}
-      <main className={`relative z-10 mx-auto flex w-full max-w-7xl min-h-0 flex-1 flex-col justify-between ${mobile ? "gap-1.5 overflow-hidden p-2" : "gap-4 p-3 sm:p-5"}`}>
+      <main className={`relative z-10 mx-auto flex w-full max-w-7xl min-h-0 flex-1 flex-col ${mobile ? "justify-start gap-2 overflow-hidden p-2" : "justify-between gap-4 p-3 sm:p-5"}`}>
         {/* Audio sliders + Card Hierarchy Bar */}
         <div className={mobile ? "shrink-0" : "space-y-2"}>
           <div className={`${mobile ? "hidden" : "flex"} flex-wrap items-center justify-between gap-3 text-xs font-bold`}>
@@ -279,9 +279,9 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
 
         {/* Opponents Comic-Panel Row */}
         <div className={`relative grid shrink-0 ${mobile ? "grid-cols-3 gap-1" : "grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"}`}>
-          <div className={`col-span-full flex items-center justify-between px-1 font-bold tracking-widest ${mobile ? "text-[8px]" : "text-xs"}`}>
-            <span className={`font-display italic text-foreground ${mobile ? "text-xs" : "text-xl"}`}>01 / THE TABLE</span>
-            <span className={`font-display italic text-foreground ${mobile ? "text-sm" : "text-2xl"}`}>
+          <div className={`col-span-full flex items-center justify-between px-1 font-bold tracking-widest ${mobile ? "pb-0.5 text-[9px]" : "text-xs"}`}>
+            <span className={`font-display italic text-foreground ${mobile ? "text-sm" : "text-xl"}`}>01 / THE TABLE</span>
+            <span className={`font-display italic text-foreground ${mobile ? "text-base" : "text-2xl"}`}>
               MANCHE <span className="text-primary">0{round}</span> / 0{totalRounds}
             </span>
           </div>
@@ -293,24 +293,26 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
               <div
                 key={opp.id}
                 className={`relative overflow-hidden border-2 transition-transform ${
-                  isCurrent ? "scale-[1.02] border-royal-gold ring-2 ring-electric-yellow" : "border-background"
+                  isCurrent
+                    ? `${mobile ? "" : "scale-[1.02]"} border-royal-gold ring-2 ring-electric-yellow`
+                    : "border-background"
                 }`}
                 style={{ backgroundColor: bg }}
               >
-                <div className={`relative flex items-center justify-between ${mobile ? "h-14 gap-1 px-1 py-1" : "h-56 gap-3 px-3 py-2 sm:h-64"}`}>
-                  <div className={`relative z-10 min-w-0 flex-1 border-2 border-foreground bg-background text-foreground ${mobile ? "px-1 py-0.5" : "p5-badge px-3 py-2"}`}>
-                    <div className={`truncate font-bold tracking-widest text-emerald-teal ${mobile ? "text-[7px]" : "text-[10px]"}`}>{opp.name}</div>
-                    <div className={`font-display truncate leading-tight ${mobile ? "text-[9px]" : "text-sm"}`}>{opp.socialRank}</div>
-                    <div className={`mt-0.5 flex items-baseline text-muted-foreground ${mobile ? "gap-1 text-[8px]" : "gap-1.5 text-[10px]"}`}>
+                <div className={`relative flex items-center justify-between ${mobile ? "h-16 gap-1 px-1 py-1" : "h-56 gap-3 px-3 py-2 sm:h-64"}`}>
+                  <div className={`relative z-10 min-w-0 flex-1 border-2 border-foreground bg-background text-foreground ${mobile ? "px-1.5 py-1" : "p5-badge px-3 py-2"}`}>
+                    <div className={`truncate font-bold tracking-widest text-emerald-teal ${mobile ? "text-[8px]" : "text-[10px]"}`}>{opp.name}</div>
+                    <div className={`font-display truncate leading-tight ${mobile ? "text-[11px]" : "text-sm"}`}>{opp.socialRank}</div>
+                    <div className={`mt-0.5 flex items-baseline text-muted-foreground ${mobile ? "gap-1 text-[9px]" : "gap-1.5 text-[10px]"}`}>
                       {(opp.handCount ?? opp.hand.length) > 0 && (
                         <img src={cardBackAsset.url} alt="Dos de carte" className={`${mobile ? "h-4" : "h-9"} w-auto self-center object-contain`} />
                       )}
                       {!mobile && <span>Cartes</span>}
-                      <span className={`font-display leading-none text-foreground ${mobile ? "text-sm" : "text-xl"}`}>{opp.handCount ?? opp.hand.length}</span>
+                      <span className={`font-display leading-none text-foreground ${mobile ? "text-base" : "text-xl"}`}>{opp.handCount ?? opp.hand.length}</span>
                     </div>
                   </div>
 
-                  <div className={`relative z-10 flex h-full shrink-0 items-center justify-end ${mobile ? "max-w-10" : ""}`}>
+                  <div className={`relative z-10 flex h-full shrink-0 items-center justify-end ${mobile ? "max-w-11" : ""}`}>
                     <img
                       src={opp.character.portrait}
                       alt={opp.name}
@@ -343,9 +345,14 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
         </div>
 
         {/* Center Play Arena */}
-        <div className={`relative flex flex-col items-center justify-center border-2 border-royal-gold/60 bg-background/75 backdrop-blur-xs ${mobile ? "min-h-16 flex-1 overflow-hidden px-2 py-2" : "min-h-44 px-4 py-5"}`}>
+        <div className={`relative flex flex-col items-center justify-center border-2 border-royal-gold/60 bg-background/75 backdrop-blur-xs ${mobile ? `${exchangePhase ? "min-h-36" : "min-h-28"} p5-mobile-arena max-h-40 flex-1 overflow-hidden px-3 py-3` : "min-h-44 px-4 py-5"}`}>
+          {mobile && !banner && (
+            <span className="absolute left-2 top-1 text-[7px] font-bold tracking-[0.2em] text-royal-gold">
+              {exchangePhase ? "PHASE D’ÉCHANGE" : "DERNIER COUP"}
+            </span>
+          )}
           {banner && !exchangePhase && (
-            <div className="p5-badge absolute top-3 z-20 border-2 border-foreground bg-foreground px-6 py-1.5 text-background">
+            <div className={`p5-badge absolute z-20 border-2 border-foreground bg-foreground text-background ${mobile ? "top-1 px-3 py-1" : "top-3 px-6 py-1.5"}`}>
               <span className={`font-display italic tracking-wider ${mobile ? "text-lg" : "text-2xl sm:text-3xl"}`}>{banner}</span>
             </div>
           )}
@@ -438,36 +445,39 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
                   <PlayingCard key={c.id} card={c} compact disabled />
                 ))}
               </div>
-              <div className="text-xs font-bold tracking-widest text-muted-foreground">{lastAction}</div>
+              <div className={`font-bold tracking-widest text-muted-foreground ${mobile ? "text-[10px]" : "text-xs"}`}>{lastAction}</div>
             </div>
           ) : (
             <div className="text-center">
-              <div className="font-display text-2xl italic text-muted-foreground">TABLE LIBRE</div>
-              <div className="mt-1 text-xs font-semibold text-foreground">{lastAction}</div>
+              <div className={`font-display italic text-muted-foreground ${mobile ? "text-xl" : "text-2xl"}`}>TABLE LIBRE</div>
+              <div className={`mt-1 font-semibold text-foreground ${mobile ? "text-[10px]" : "text-xs"}`}>{lastAction}</div>
             </div>
           )}
         </div>
 
         {/* Bottom Player Hand & Controls */}
-        <div className={mobile ? "grid shrink-0 grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] items-end gap-x-2 gap-y-1" : "grid grid-cols-1 items-end gap-4 lg:grid-cols-12"}>
+        <div className={mobile ? "mt-auto grid shrink-0 grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)] items-end gap-x-2 gap-y-1 border-t border-royal-gold/60 bg-background/45 px-1 pt-1" : "grid grid-cols-1 items-end gap-4 lg:grid-cols-12"}>
           {/* Player Badge */}
           <div className={`flex min-w-0 items-center ${mobile ? "gap-1" : "gap-3 lg:col-span-6"}`}>
-            <div className={`aspect-[8/9] shrink-0 overflow-hidden border-2 border-royal-gold bg-background shadow-[4px_4px_0_oklch(0_0_0/80%)] ${mobile ? "h-11" : "h-40 sm:h-48"}`}>
+            <div className={`aspect-[8/9] shrink-0 overflow-hidden border-2 border-royal-gold bg-background shadow-[4px_4px_0_oklch(0_0_0/80%)] ${mobile ? "h-14" : "h-40 sm:h-48"}`}>
               <img src={human.character.portrait} alt={human.name} decoding="async" className="h-full w-full object-cover object-top" />
             </div>
             <div className={`min-w-0 border-2 border-foreground bg-primary text-primary-foreground ${mobile ? "px-1 py-1" : "p5-badge px-3 py-2"}`}>
-              <div className={`flex items-center gap-1 truncate font-bold ${mobile ? "text-[7px]" : "text-[10px]"}`}>
+              <div className={`flex items-center gap-1 truncate font-bold ${mobile ? "text-[8px]" : "text-[10px]"}`}>
                 <Crown className="h-3 w-3 shrink-0 text-electric-yellow" /> VOUS · {human.name}
               </div>
-              <div className={`font-display truncate ${mobile ? "text-[10px]" : "text-sm"}`}>{human.socialRank} · {totalScore(human)} pts</div>
-              <div className={`font-bold ${mobile ? "text-[7px]" : "text-[10px]"}`}>Reste {human.hand.length} cartes</div>
+              <div className={`font-display truncate ${mobile ? "text-[11px]" : "text-sm"}`}>{human.socialRank} · {totalScore(human)} pts</div>
+              <div className={`font-bold ${mobile ? "text-[8px]" : "text-[10px]"}`}>Reste {human.hand.length} cartes</div>
             </div>
           </div>
 
           {/* Full-width hand: wrap complete cards instead of scrolling. */}
           <div className={`order-first min-w-0 ${mobile ? "col-span-full" : "lg:col-span-12"}`}>
-            <div className={`flex items-center justify-between font-bold tracking-widest text-muted-foreground ${mobile ? "mb-0.5 text-[8px]" : "mb-1 text-[10px]"}`}>
+            <div className={`flex items-center justify-between font-bold tracking-widest text-muted-foreground ${mobile ? "mb-0.5 text-[9px]" : "mb-1 text-[10px]"}`}>
               <span>VOTRE MAIN</span>
+              {mobile && selectedIds.length > 0 && (
+                <span className="text-electric-yellow">{selectedIds.length} SÉLECTIONNÉE{selectedIds.length > 1 ? "S" : ""}</span>
+              )}
               {human.finishOrder !== null && (
                 <Button
                   type="button"

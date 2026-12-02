@@ -41,11 +41,11 @@ export function PlayingCard({ card, selected = false, disabled = false, compact 
 
   const sizeClasses = inHand
     ? mobile
-      ? "h-12 w-auto aspect-[100/136]"
+      ? "h-14 w-auto aspect-[100/136]"
       : "h-20 w-auto aspect-[100/136] sm:h-24 xl:h-28"
     : compact
       ? mobile
-        ? "h-14 w-auto aspect-[100/136]"
+        ? "h-[4.5rem] w-auto aspect-[100/136]"
         : "h-24 w-auto aspect-[100/136]"
       : mobile
         ? "h-16 w-auto aspect-[100/136]"
@@ -60,7 +60,7 @@ export function PlayingCard({ card, selected = false, disabled = false, compact 
       aria-label={`${label} ${symbol}`}
       className={`playing-card group relative shrink-0 overflow-hidden rounded-[3px] border-2 p-0 transition-transform duration-150 select-none ${sizeClasses} ${
         selected
-          ? `${mobile ? "-translate-y-1" : "-translate-y-5"} border-electric-yellow ring-2 ring-electric-yellow`
+          ? `${mobile ? "-translate-y-1.5" : "-translate-y-5"} border-electric-yellow ring-2 ring-electric-yellow`
           : `border-foreground/80 ${mobile ? "" : "hover:-translate-y-2"}`
       } ${
         disabled ? "cursor-default opacity-80" : "cursor-pointer"
