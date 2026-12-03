@@ -48,7 +48,7 @@ export function RulesModal({ onClose }: RulesModalProps) {
           <div>
             <h3 className="font-bold text-foreground">4. Points par manche</h3>
             <p>
-              Seul le 1er de la manche marque des points, multipliés par le numéro de la manche : 3 joueurs 20, 4 joueurs 30, 5 joueurs 40, 6 joueurs 50 (ex. à 4 joueurs : 30 en manche 1, 60 en manche 2). Les autres marquent 0. Le total de la partie est la somme de toutes les manches.
+              Chaque joueur marque selon sa place, sans multiplication par le numéro de la manche : à 3 joueurs 20, 10, 0 ; à 4 joueurs 30, 20, 10, 0 ; à 5 joueurs 40, 30, 20, 10, 0 ; à 6 joueurs 50, 40, 30, 20, 10, 0. Le total de la partie est la somme de toutes les manches.
             </p>
           </div>
         </div>

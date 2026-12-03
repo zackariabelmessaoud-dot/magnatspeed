@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { CHARACTERS } from "@/data/characters";
-import { applyCardExchange, pickAiMove, rankPlayersByScore, scoreRound, totalScore } from "./engine";
+import { applyCardExchange, pickAiMove, pointsForPlace, rankPlayersByScore, scoreRound, totalScore } from "./engine";
 import { DEFAULT_SETTINGS, type Card, type PlayerState, type Rank, type SocialRank, type TablePlay } from "./types";
 
 function makeCard(id: string, rank: Card["rank"], suit: Card["suit"] = "spades"): Card {
@@ -73,7 +73,16 @@ describe("Échanges du Magnat", () => {
 });
 
 describe("Scores et classement par manche", () => {
-  it("conserve 30 + 60 points et n’ajoute que 0 quand le Magnat termine 3e à la manche 3", () => {
+  it.each([
+    { playerCount: 3, expected: [20, 10, 0] },
+    { playerCount: 4, expected: [30, 20, 10, 0] },
+    { playerCount: 5, expected: [40, 30, 20, 10, 0] },
+    { playerCount: 6, expected: [50, 40, 30, 20, 10, 0] },
+  ])("attribue $expected à $playerCount joueurs, sans multiplier par la manche", ({ playerCount, expected }) => {
+    expect(expected.map((_, placeIndex) => pointsForPlace(placeIndex, playerCount))).toEqual(expected);
+  });
+
+  it("conserve 30 + 30 points et n’ajoute que 0 quand le Magnat termine 3e à la manche 3", () => {
     let players = [
       makePlayer("p1", "Joker", "Roturier", { isHuman: true }),
       makePlayer("p2", "Ryuji", "Roturier"),
@@ -82,31 +91,32 @@ describe("Scores et classement par manche", () => {
     ];
 
     players = scoreRound(withFinishOrder(players, ["p1", "p2", "p3", "p4"]), 1).players;
-    expect(players.find((p) => p.id === "p1")?.roundScores).toEqual([30]);
+    expect(players.map((p) => p.roundScores)).toEqual([[30], [20], [10], [0]]);
 
     players = scoreRound(withFinishOrder(players, ["p1", "p3", "p4", "p2"]), 2).players;
-    expect(players.find((p) => p.id === "p1")?.roundScores).toEqual([30, 60]);
+    expect(players.find((p) => p.id === "p1")?.roundScores).toEqual([30, 30]);
 
     const result = scoreRound(withFinishOrder(players, ["p2", "p3", "p1", "p4"]), 3);
     const joker = result.players.find((p) => p.id === "p1")!;
     expect(result.fallenMagnatId).toBe("p1");
-    expect(joker.roundScores).toEqual([30, 60, 0]);
-    expect(joker.score).toBe(90);
-    expect(totalScore(joker)).toBe(90);
+    expect(joker.roundScores).toEqual([30, 30, 0]);
+    expect(joker.score).toBe(60);
+    expect(totalScore(joker)).toBe(60);
   });
 
-  it("donne 0 point aux 2e, 3e et 4e sans effacer leurs manches précédentes", () => {
+  it("donne 0 point au Magnat déchu sans effacer ses manches précédentes", () => {
     const players = [
       makePlayer("p1", "Joker", "Magnat", { roundScores: [30], score: 30, finishOrder: 2 }),
-      makePlayer("p2", "Ryuji", "Riche", { roundScores: [0], score: 0, finishOrder: 1 }),
-      makePlayer("p3", "Ann", "Pauvre", { roundScores: [0], score: 0, finishOrder: 3 }),
+      makePlayer("p2", "Ryuji", "Riche", { roundScores: [20], score: 20, finishOrder: 1 }),
+      makePlayer("p3", "Ann", "Pauvre", { roundScores: [10], score: 10, finishOrder: 3 }),
       makePlayer("p4", "Yusuke", "Mendiant", { roundScores: [0], score: 0, finishOrder: 4 }),
     ];
 
     const result = scoreRound(players, 2);
     expect(result.players.find((p) => p.id === "p1")?.roundScores).toEqual([30, 0]);
     expect(result.players.find((p) => p.id === "p1")?.score).toBe(30);
-    expect(result.players.find((p) => p.id === "p3")?.roundScores).toEqual([0, 0]);
+    expect(result.players.find((p) => p.id === "p2")?.roundScores).toEqual([20, 30]);
+    expect(result.players.find((p) => p.id === "p3")?.roundScores).toEqual([10, 10]);
     expect(result.players.find((p) => p.id === "p4")?.roundScores).toEqual([0, 0]);
   });
 
@@ -122,8 +132,8 @@ describe("Scores et classement par manche", () => {
     players = scoreRound(withFinishOrder(players, ["p2", "p3", "p1", "p4"]), 3).players;
 
     const ranking = rankPlayersByScore(players);
-    expect(ranking.map((p) => p.id)).toEqual(["p2", "p1", "p3", "p4"]);
-    expect(ranking.map((p) => p.score)).toEqual([150, 30, 0, 0]);
+    expect(ranking.map((p) => p.id)).toEqual(["p2", "p3", "p1", "p4"]);
+    expect(ranking.map((p) => p.score)).toEqual([80, 50, 40, 10]);
   });
 
   it("préserve le total d’une partie en ligne commencée avant l’ajout de l’historique", () => {

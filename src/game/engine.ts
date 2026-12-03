@@ -271,10 +271,8 @@ export function pickAiMove(
   return best.cards;
 }
 
-export function pointsForPlace(placeIndex: number, playerCount: number, roundNumber: number): number {
-  if (placeIndex !== 0) return 0;
-  const winnerPoints: Record<number, number> = { 3: 20, 4: 30, 5: 40, 6: 50 };
-  return (winnerPoints[playerCount] ?? 30) * roundNumber;
+export function pointsForPlace(placeIndex: number, playerCount: number): number {
+  return (playerCount - 1 - placeIndex) * 10;
 }
 
 /** The total is always derived from the individual rounds, never reset after a loss. */
@@ -481,7 +479,8 @@ export function scoreRound(updatedPlayers: PlayerState[], roundNumber: number): 
   const scored = updatedPlayers.map((p) => {
     const place = ordered.findIndex((o) => o.id === p.id);
     const wasMagnat = roundNumber > 1 && p.socialRank === "Magnat";
-    if (wasMagnat && place > 0) {
+    const isFallenMagnat = wasMagnat && place > 0;
+    if (isFallenMagnat) {
       fallenMagnatId = p.id;
     }
 
@@ -490,7 +489,7 @@ export function scoreRound(updatedPlayers: PlayerState[], roundNumber: number): 
       ? [...p.roundScores]
       : Array.from({ length: Math.max(0, roundNumber - 1) }, (_, index) => (index === 0 ? p.score : 0));
     while (roundScores.length < roundNumber - 1) roundScores.push(0);
-    roundScores[roundNumber - 1] = pointsForPlace(place, updatedPlayers.length, roundNumber);
+    roundScores[roundNumber - 1] = isFallenMagnat ? 0 : pointsForPlace(place, updatedPlayers.length);
 
     return {
       ...p,
