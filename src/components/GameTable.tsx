@@ -102,6 +102,12 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
     }
   }, [view.event, view.players, meId]);
 
+  // Leaving the table or muting effects cuts any revolution refrain still playing.
+  useEffect(() => {
+    if (sfxMuted) soundEngine.stopEventSample();
+  }, [sfxMuted]);
+  useEffect(() => () => soundEngine.stopEventSample(), []);
+
   useEffect(() => {
     if (!roundOver) setSpectator(false);
   }, [roundOver]);

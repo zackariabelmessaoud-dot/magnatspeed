@@ -58,3 +58,19 @@ it("plays Colors Flying High immediately on counter-revolution, replacing Last S
   soundEngine.playSfx("contre-revolution", false);
   expect(play).toHaveBeenCalledTimes(3);
 });
+it("stops the revolution refrain when asked", async () => {
+  const pause = vi.fn();
+  vi.stubGlobal("Audio", class {
+    src = ""; currentTime = 0; duration = NaN; volume = 1; preload = ""; paused = false;
+    play = vi.fn().mockResolvedValue(undefined); pause = pause; addEventListener = vi.fn();
+  });
+  vi.stubGlobal("AudioContext", class {
+    state = "running"; currentTime = 0; destination = {};
+    createGain() { return { gain: { value: 1 }, connect: vi.fn() }; }
+  });
+  const { soundEngine } = await import("./sound");
+  soundEngine.playSfx("revolution", true);
+  const before = pause.mock.calls.length;
+  soundEngine.stopEventSample();
+  expect(pause.mock.calls.length).toBe(before + 1);
+});

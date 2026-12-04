@@ -152,6 +152,15 @@ class SoundEngine {
     void a.play().catch(() => {});
   }
 
+  /** Stops any event refrain and restores the music volume. */
+  stopEventSample() {
+    if (this.sample && !this.sample.paused) this.sample.pause();
+    if (this.duckTimer !== null && typeof window !== "undefined") window.clearTimeout(this.duckTimer);
+    this.duckTimer = null;
+    this.duck = 1;
+    this.applyMusicVolume();
+  }
+
   private tone(f: number, t: number, d: number, type: OscillatorType, v: number, to?: number) {
     if (!this.ctx || !this.master) return;
     const o = this.ctx.createOscillator();
