@@ -351,7 +351,7 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
         </div>
 
         {/* Center Play Arena */}
-        <div className={`relative flex flex-col items-center justify-center border-2 border-royal-gold/60 bg-background/75 backdrop-blur-xs ${mobile ? `${exchangePhase ? "min-h-36" : "min-h-28"} p5-mobile-arena max-h-40 flex-1 overflow-hidden px-3 py-3` : "min-h-44 px-4 py-5"}`}>
+        <div className={`relative flex flex-col items-center justify-center border-2 border-royal-gold/60 bg-background/75 backdrop-blur-xs ${mobile ? `${exchangePhase ? "min-h-36 overflow-y-auto pt-4" : "min-h-28 max-h-40 overflow-hidden py-3"} p5-mobile-arena flex-1 px-2` : "min-h-44 px-4 py-5"}`}>
           {mobile && !banner && (
             <span className="absolute left-2 top-1 text-[7px] font-bold tracking-[0.2em] text-royal-gold">
               {exchangePhase ? "PHASE D’ÉCHANGE" : "DERNIER COUP"}
@@ -373,11 +373,11 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
               </p>
             </div>
           ) : exchangePhase?.mode === "pick" && pickSetup ? (
-            <div className="flex w-full max-w-xl flex-col items-center gap-3 text-center">
-              <div className="bg-electric-yellow px-3 py-0.5 text-[11px] font-bold tracking-widest text-background">
+            <div className={`flex w-full max-w-xl flex-col items-center text-center ${mobile ? "gap-1.5" : "gap-3"}`}>
+              <div className={`bg-electric-yellow px-3 py-0.5 font-bold tracking-widest text-background ${mobile ? "text-[9px]" : "text-[11px]"}`}>
                 ÉCHANGE DE MANCHE {round} · VOUS ÊTES {pickSetup.humanRank.toUpperCase()}
               </div>
-              <p className="text-xs font-bold text-foreground sm:text-sm">
+              <p className={`font-bold text-foreground ${mobile ? "text-[11px]" : "text-xs sm:text-sm"}`}>
                 {pickSetup.partnerName} vous donne{" "}
                 {pickSetup.requiredGiveCount === 2 ? "ses 2 meilleures cartes" : "sa meilleure carte"} :
               </p>
@@ -386,7 +386,7 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
                   <PlayingCard key={c.id} card={c} compact disabled />
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground">
+              <p className={`text-muted-foreground ${mobile ? "text-[10px] leading-tight" : "text-xs"}`}>
                 Sélectionnez{" "}
                 <strong className="text-electric-yellow">
                   {pickSetup.requiredGiveCount} carte{pickSetup.requiredGiveCount > 1 ? "s" : ""}
@@ -397,21 +397,21 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
                 type="button"
                 disabled={selectedIds.length !== pickSetup.requiredGiveCount}
                 onClick={confirmHumanExchange}
-                className="font-display bg-primary px-6 py-2 text-lg italic tracking-wider text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+                className={`font-display bg-primary italic ${mobile ? "min-h-10 w-full px-3 py-1.5 text-base" : "px-6 py-2 text-lg"} tracking-wider text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40`}
               >
                 CONFIRMER L’ÉCHANGE ({selectedIds.length}/{pickSetup.requiredGiveCount})
               </button>
             </div>
           ) : exchangePhase?.mode === "summary" ? (
-            <div className="flex w-full max-w-xl flex-col items-center gap-3 text-center">
-              <div className="bg-electric-yellow px-3 py-0.5 text-[11px] font-bold tracking-widest text-background">
+            <div className={`flex w-full max-w-xl flex-col items-center text-center ${mobile ? "gap-1.5" : "gap-3"}`}>
+              <div className={`bg-electric-yellow px-3 py-0.5 font-bold tracking-widest text-background ${mobile ? "text-[9px]" : "text-[11px]"}`}>
                 ÉCHANGES DE MANCHE {round}
               </div>
-              <div className="w-full space-y-2 text-left text-xs">
+              <div className={`w-full text-left ${mobile ? "space-y-1 text-[10px]" : "space-y-2 text-xs"}`}>
                 {exchangePhase.pairs.map((pair) => (
                   <div
                     key={`${pair.highPlayerId}-${pair.lowPlayerId}`}
-                    className="flex flex-wrap items-center justify-between gap-2 border border-border bg-card/90 px-3 py-2"
+                    className={`flex flex-wrap items-center justify-between border border-border bg-card/90 ${mobile ? "gap-x-2 gap-y-0.5 px-2 py-1" : "gap-2 px-3 py-2"}`}
                   >
                     <div>
                       <span className="font-bold text-foreground">{pair.lowPlayerName}</span>{" "}
@@ -419,7 +419,7 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
                       <span className="font-bold text-electric-yellow">{pair.highPlayerName}</span>{" "}
                       <span className="text-muted-foreground">({pair.highRank})</span>
                     </div>
-                    <div className="flex items-center gap-2 font-bold">
+                    <div className="flex flex-wrap items-center gap-x-2 font-bold">
                       <span className="text-primary">
                         Donne : {pair.fromLowCards.map((c) => `${rankLabel(c.rank)}${suitSymbol(c.suit)}`).join(" ")}
                       </span>
@@ -436,7 +436,7 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
                 type="button"
                 disabled={busy}
                 onClick={controller.finishExchange}
-                className="font-display bg-emerald-teal px-6 py-2 text-lg italic tracking-wider text-background transition-opacity hover:opacity-90"
+                className={`font-display bg-emerald-teal italic tracking-wider text-background transition-opacity hover:opacity-90 ${mobile ? "min-h-10 w-full px-3 py-1.5 text-base" : "px-6 py-2 text-lg"}`}
               >
                 COMMENCER LA MANCHE {round}
               </button>
