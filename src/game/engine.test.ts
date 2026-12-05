@@ -232,3 +232,12 @@ describe("Stratégie des bots selon la difficulté", () => {
     }
   });
 });
+
+describe("Échange des bots", () => {
+  it("un Magnat IA garde son 3 de pique et donne ses autres cartes les plus faibles", () => {
+    const magnat = makePlayer("bot-1", "Ann", "Magnat", { hand: [makeCard("s3", 3, "spades"), makeCard("h3", 3, "hearts"), makeCard("h4", 4, "hearts"), makeCard("k", 13)] });
+    const mendiant = makePlayer("bot-2", "Ryuji", "Mendiant", { hand: [makeCard("b5", 5), makeCard("b6", 6), makeCard("b7", 7), makeCard("b9", 9)] });
+    const { players } = applyCardExchange([magnat, mendiant]);
+    expect(players[1]!.hand.map((c) => c.id).sort()).toEqual(["b5", "b6", "h3", "h4"]);
+  });
+});

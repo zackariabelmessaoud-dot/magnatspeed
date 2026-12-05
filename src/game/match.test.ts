@@ -93,3 +93,30 @@ describe("Table en ligne", () => {
     expect(finishExchange(done).exchange).toBeNull();
   });
 });
+
+describe("Tours de jeu (comme le site de référence)", () => {
+  const solo = { ...settings };
+  function table(hands: Record<string, Card[]>, turnIndex = 0): MatchState {
+    const base = createMatch(friends, solo);
+    return { ...base, turnIndex, tablePlay: null, players: base.players.map((p) => ({ ...p, hand: hands[p.id]!, passed: false, finishOrder: null })) };
+  }
+
+  it("un joueur qui a passé peut rejouer dès que quelqu'un d'autre a posé", () => {
+    let s = table({ p1: [card("a5", 5), card("a3", 3)], p2: [card("b9", 9), card("b4", 4)], p3: [card("c6", 6), card("c7", 7)], p4: [card("d10", 10), card("d11", 11)] });
+    s = playCards(s, "p1", ["a5"], solo); // p1 pose un 5
+    s = passTurn(s, "p2"); // p2 passe
+    s = playCards(s, "p3", ["c6"], solo); // p3 relance
+    s = playCards(s, "p4", ["d10"], solo);
+    s = playCards(s, "p1", ["a3"], solo); // refusé : 3 < 10
+    expect(s.players[s.turnIndex]!.id).toBe("p1");
+    s = passTurn(s, "p1");
+    expect(s.players[s.turnIndex]!.id).toBe("p2"); // p2 a de nouveau la main
+  });
+
+  it("si un 8 vide la main du joueur, la main passe à son voisin de gauche", () => {
+    let s = table({ p1: [card("x3", 3), card("x4", 4)], p2: [card("e8", 8)], p3: [card("c6", 6), card("c7", 7)], p4: [card("d10", 10), card("d11", 11)] }, 1);
+    s = playCards(s, "p2", ["e8"], solo);
+    expect(s.tablePlay).toBeNull();
+    expect(s.players[s.turnIndex]!.id).toBe("p3");
+  });
+});

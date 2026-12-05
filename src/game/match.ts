@@ -152,6 +152,15 @@ function findNextActiveIndex(list: PlayerState[], fromIndex: number): number {
   return -1;
 }
 
+/** Next seat clockwise that still holds cards (a finished leader hands the lead to their left). */
+function nextUnfinishedIndex(list: PlayerState[], fromIndex: number): number {
+  for (let step = 1; step <= list.length; step++) {
+    const idx = (fromIndex + step) % list.length;
+    if (list[idx]?.finishOrder === null) return idx;
+  }
+  return -1;
+}
+
 function finishRound(state: MatchState, updatedPlayers: PlayerState[], settings: GameSettings, revolution: boolean): MatchState {
   const { players, fallenMagnatId } = scoreRound(updatedPlayers, state.round);
   const last = state.round >= settings.totalRounds;
@@ -191,7 +200,6 @@ export function playCards(state: MatchState, playerId: string, cardIds: string[]
   const isEightStop = settings.eightStop && combo.effectiveRank === 8 && !combo.isSingleJoker && !combo.isDoubleJoker;
   const isFourOfAKind = settings.revolution && combo.count === 4;
   const nextRev = isFourOfAKind ? !revolution : revolution;
-  const isSingleJokerSweep = combo.isSingleJoker;
   const isThreeSpadesCounter = Boolean(tablePlay?.isSingleJoker && cards[0]?.rank === 3 && cards[0]?.suit === "spades");
 
   // Magnat fall: from round 2, someone else finishing first knocks the Magnat out of the round.
@@ -207,7 +215,8 @@ export function playCards(state: MatchState, playerId: string, cardIds: string[]
     return {
       ...p,
       hand: sortHand(p.hand, nextRev),
-      passed: isEightStop || isSingleJokerSweep || isThreeSpadesCounter ? false : p.passed,
+      // As in the reference engine, a pass only lasts until someone plays again.
+      passed: false,
     };
   });
 
@@ -237,7 +246,7 @@ export function playCards(state: MatchState, playerId: string, cardIds: string[]
   }
 
   if (isEightStop || isThreeSpadesCounter) {
-    const nxt = justFinished ? nextPlayers.findIndex((p) => p.finishOrder === null) : playerIdx;
+    const nxt = justFinished ? nextUnfinishedIndex(nextPlayers, playerIdx) : playerIdx;
     return { ...base, players: nextPlayers, tablePlay: null, turnIndex: nxt === -1 ? 0 : nxt };
   }
 
@@ -245,7 +254,7 @@ export function playCards(state: MatchState, playerId: string, cardIds: string[]
   const nextIdx = findNextActiveIndex(nextPlayers, playerIdx);
   if (nextIdx === -1 || nextIdx === playerIdx) {
     const resetPlayers = nextPlayers.map((p) => ({ ...p, passed: false }));
-    const leader = !justFinished ? playerIdx : resetPlayers.findIndex((p) => p.finishOrder === null);
+    const leader = !justFinished ? playerIdx : nextUnfinishedIndex(resetPlayers, playerIdx);
     return { ...base, players: resetPlayers, tablePlay: null, turnIndex: leader === -1 ? 0 : leader };
   }
   return { ...base, players: nextPlayers, tablePlay: newTablePlay, turnIndex: nextIdx };
@@ -268,7 +277,7 @@ export function passTurn(state: MatchState, playerId: string): MatchState {
 
   if (remainingActive.length === 0 || (remainingActive.length === 1 && remainingActive[0]?.id === tablePlay.playerId)) {
     const resetPlayers = nextPlayers.map((p) => ({ ...p, passed: false }));
-    const nextLeader = ownerStillIn ? ownerIdx : resetPlayers.findIndex((p) => p.finishOrder === null);
+    const nextLeader = ownerStillIn ? ownerIdx : nextUnfinishedIndex(resetPlayers, ownerIdx === -1 ? playerIdx : ownerIdx);
     return {
       ...state,
       players: resetPlayers,

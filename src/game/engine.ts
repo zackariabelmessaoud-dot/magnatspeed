@@ -418,7 +418,10 @@ export function applyCardExchange(
       const chosen = highSorted.filter((c) => idSet.has(c.id));
       fromHighCards = chosen.length === count ? chosen : highSorted.slice(0, count);
     } else {
-      fromHighCards = highSorted.slice(0, count);
+      // Bots give their weakest cards but keep the 3 of spades, the only answer to a lone Joker.
+      fromHighCards = [...highSorted]
+        .sort((a, b) => cardPower(a.rank, false) + (isThreeOfSpades(a) ? 50 : 0) - (cardPower(b.rank, false) + (isThreeOfSpades(b) ? 50 : 0)))
+        .slice(0, count);
     }
     const givenIds = new Set(fromHighCards.map((c) => c.id));
     const highRemaining = highSorted.filter((c) => !givenIds.has(c.id));
