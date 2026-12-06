@@ -1,11 +1,4 @@
 {
-  "asset_id": "ab128d5a-74b8-455f-a058-327cba1010c6",
-  "content_type": "image/webp",
-  "created_at": "2026-12-01T03:01:04Z",
-  "original_filename": "joker.webp",
-  "project_id": "1536daf6-9370-4f1e-bb4e-37be0213ebe2",
-  "r2_key": "a/v1/1536daf6-9370-4f1e-bb4e-37be0213ebe2/ab128d5a-74b8-455f-a058-327cba1010c6/joker.webp",
-  "size": 117190,
-  "url": "/__l5e/assets-v1/ab128d5a-74b8-455f-a058-327cba1010c6/joker.webp",
-  "version": 1
+  "url": "/media/characters/joker.webp",
+  "content_type": "image/webp"
 }

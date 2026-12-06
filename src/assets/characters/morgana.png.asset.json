@@ -1,11 +1,4 @@
 {
-  "asset_id": "11f4a4b6-ed81-4145-9f7a-6bcf548f0099",
-  "content_type": "image/webp",
-  "created_at": "2026-12-01T03:01:14Z",
-  "original_filename": "morgana.webp",
-  "project_id": "1536daf6-9370-4f1e-bb4e-37be0213ebe2",
-  "r2_key": "a/v1/1536daf6-9370-4f1e-bb4e-37be0213ebe2/11f4a4b6-ed81-4145-9f7a-6bcf548f0099/morgana.webp",
-  "size": 110238,
-  "url": "/__l5e/assets-v1/11f4a4b6-ed81-4145-9f7a-6bcf548f0099/morgana.webp",
-  "version": 1
+  "url": "/media/characters/morgana.webp",
+  "content_type": "image/webp"
 }
