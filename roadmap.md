@@ -9,3 +9,8 @@
 
 - [x] Reprendre uniquement le calcul par place et les règles du projet indiqué, sans multiplier par la manche.
 - [x] Vérifier les barèmes à 3, 4, 5 et 6 joueurs ainsi que le 0 du Magnat déchu.
+
+# Tables multijoueurs PC à 5 et 6 joueurs
+
+- [x] Adapter uniquement ces tables pour tenir dans l’écran et afficher l’ordre des sièges.
+- [x] Vérifier le jeu en ligne et les dimensions PC, sans changer le mobile ni les petites tables.

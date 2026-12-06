@@ -9,6 +9,7 @@ import { useLayoutMode } from "@/hooks/use-layout-mode";
 import { Button } from "@/components/ui/button";
 import { PlayingCard } from "./PlayingCard";
 import { RulesModal } from "./RulesModal";
+import { followingSeat, usesLargeOnlineLayout } from "./table-presentation";
 
 /** What the table needs to show and play a match, solo or online. */
 export interface TableController {
@@ -44,6 +45,8 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
   const mobile = layoutMode === "mobile";
   const { view, meId, online, isHost, busy = false } = controller;
   const { round, players, turnIndex, tablePlay, revolution, roundOver, fallenMagnatId, lastAction } = view;
+  const largeOnlinePc = usesLargeOnlineLayout(online, layoutMode, players.length);
+  const nextSeatId = !roundOver && !view.exchange ? followingSeat(players, turnIndex) : null;
   const exchangePhase = view.exchange;
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [banner, setBanner] = useState<string | null>(null);
@@ -165,7 +168,8 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
   return (
     <div
       data-layout={layoutMode}
-      className={`p5-royal-table-bg relative flex flex-col justify-between overflow-hidden ${
+      data-seats={largeOnlinePc ? players.length : undefined}
+      className={`${largeOnlinePc ? "p5-large-online" : ""} p5-royal-table-bg relative flex flex-col justify-between overflow-hidden ${
         mobile ? "p5-mobile-table h-dvh pb-12" : "min-h-screen pb-14"
       } ${settings.animations ? "" : "p5-reduce-motion"}`}
     >
@@ -223,9 +227,9 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
       </header>
 
       {/* Main Table Canvas */}
-      <main className={`relative z-10 mx-auto flex w-full max-w-7xl min-h-0 flex-1 flex-col ${mobile ? "justify-start gap-2 overflow-hidden p-2" : "justify-between gap-4 p-3 sm:p-5"}`}>
+      <main className={`table-canvas relative z-10 mx-auto flex w-full max-w-7xl min-h-0 flex-1 flex-col ${mobile ? "justify-start gap-2 overflow-hidden p-2" : "justify-between gap-4 p-3 sm:p-5"}`}>
         {/* Audio sliders + Card Hierarchy Bar */}
-        <div className={mobile ? "shrink-0" : "space-y-2"}>
+        <div className={`table-hud ${mobile ? "shrink-0" : "space-y-2"}`}>
           <div className={`${mobile ? "hidden" : "flex"} flex-wrap items-center justify-between gap-3 text-xs font-bold`}>
             <div className="flex items-center gap-3">
               <button
@@ -284,7 +288,7 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
         </div>
 
         {/* Opponents Comic-Panel Row */}
-        <div className={`relative grid shrink-0 ${mobile ? "grid-cols-3 gap-1" : "grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"}`}>
+        <div className={`table-opponents relative grid shrink-0 ${mobile ? "grid-cols-3 gap-1" : "grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"}`}>
           <div className={`col-span-full flex items-center justify-between px-1 font-bold tracking-widest ${mobile ? "pb-0.5 text-[9px]" : "text-xs"}`}>
             <span className={`font-display italic text-foreground ${mobile ? "text-sm" : "text-xl"}`}>01 / THE TABLE</span>
             <span className={`font-display italic text-foreground ${mobile ? "text-base" : "text-2xl"}`}>
@@ -294,20 +298,29 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
 
           {opponents.map((opp, i) => {
             const isCurrent = players[turnIndex]?.id === opp.id && !roundOver;
+            const seatOrder = players.findIndex((p) => p.id === opp.id) + 1;
             const bg = PANEL_COLORS[i % PANEL_COLORS.length]!;
             return (
               <div
                 key={opp.id}
-                className={`relative overflow-hidden border-2 transition-transform ${
+                data-seat-order={largeOnlinePc ? seatOrder : undefined}
+                aria-current={largeOnlinePc && isCurrent && !exchangePhase ? "true" : undefined}
+                className={`table-opponent relative overflow-hidden border-2 transition-transform ${
                   isCurrent
                     ? `${mobile ? "" : "scale-[1.02]"} border-royal-gold ring-2 ring-electric-yellow`
                     : "border-background"
                 }`}
                 style={{ backgroundColor: bg }}
               >
-                <div className={`relative flex items-center justify-between ${mobile ? "h-16 gap-1 px-1 py-1" : "h-56 gap-3 px-3 py-2 sm:h-64"}`}>
-                  <div className={`relative z-10 min-w-0 flex-1 border-2 border-foreground bg-background text-foreground ${mobile ? "px-1.5 py-1" : "p5-badge px-3 py-2"}`}>
-                    <div className={`truncate font-bold tracking-widest text-emerald-teal ${mobile ? "text-[8px]" : "text-[10px]"}`}>{opp.name}</div>
+                <div className={`table-opponent-body relative flex items-center justify-between ${mobile ? "h-16 gap-1 px-1 py-1" : "h-56 gap-3 px-3 py-2 sm:h-64"}`}>
+                  <div className={`table-opponent-badge relative z-10 min-w-0 flex-1 border-2 border-foreground bg-background text-foreground ${mobile ? "px-1.5 py-1" : "p5-badge px-3 py-2"}`}>
+                    {largeOnlinePc && (
+                      <div className="table-seat-label flex items-center justify-between gap-1 text-[10px] font-bold text-electric-yellow">
+                        <span>ORDRE {seatOrder}</span>
+                        {!exchangePhase && !roundOver && (isCurrent ? <span>À SON TOUR</span> : nextSeatId === opp.id ? <span title="Prochain siège après une pose ; un passe ou une coupe peut changer la suite">SUIVANT →</span> : null)}
+                      </div>
+                    )}
+                    <div title={largeOnlinePc ? opp.name : undefined} className={`truncate font-bold tracking-widest text-emerald-teal ${mobile ? "text-[8px]" : "text-[10px]"}`}>{opp.name}</div>
                     <div className={`font-display truncate leading-tight ${mobile ? "text-[11px]" : "text-sm"}`}>{opp.socialRank}</div>
                     <div className={`mt-0.5 flex items-baseline text-muted-foreground ${mobile ? "gap-1 text-[9px]" : "gap-1.5 text-[10px]"}`}>
                       {(opp.handCount ?? opp.hand.length) > 0 && (
@@ -351,7 +364,7 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
         </div>
 
         {/* Center Play Arena */}
-        <div className={`relative flex flex-col items-center justify-center border-2 border-royal-gold/60 bg-background/75 backdrop-blur-xs ${mobile ? `${exchangePhase ? "min-h-36 overflow-y-auto pt-4" : "min-h-28 max-h-40 overflow-hidden py-3"} p5-mobile-arena flex-1 px-2` : "min-h-44 px-4 py-5"}`}>
+        <div className={`table-arena relative flex flex-col items-center justify-center border-2 border-royal-gold/60 bg-background/75 backdrop-blur-xs ${mobile ? `${exchangePhase ? "min-h-36 overflow-y-auto pt-4" : "min-h-28 max-h-40 overflow-hidden py-3"} p5-mobile-arena flex-1 px-2` : "min-h-44 px-4 py-5"}`}>
           {mobile && !banner && (
             <span className="absolute left-2 top-1 text-[7px] font-bold tracking-[0.2em] text-royal-gold">
               {exchangePhase ? "PHASE D’ÉCHANGE" : "DERNIER COUP"}
@@ -462,13 +475,14 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
         </div>
 
         {/* Bottom Player Hand & Controls */}
-        <div className={mobile ? "mt-auto grid shrink-0 grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)] items-end gap-x-2 gap-y-1 border-t border-royal-gold/60 bg-background/45 px-1 pt-1" : "grid grid-cols-1 items-end gap-4 lg:grid-cols-12"}>
+        <div className={`table-bottom ${mobile ? "mt-auto grid shrink-0 grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)] items-end gap-x-2 gap-y-1 border-t border-royal-gold/60 bg-background/45 px-1 pt-1" : "grid grid-cols-1 items-end gap-4 lg:grid-cols-12"}`}>
           {/* Player Badge */}
-          <div className={`flex min-w-0 items-center ${mobile ? "gap-1" : "gap-3 lg:col-span-6"}`}>
+          <div aria-current={largeOnlinePc && isHumanTurn ? "true" : undefined} data-seat-order={largeOnlinePc ? meIdx + 1 : undefined} className={`table-self flex min-w-0 items-center ${mobile ? "gap-1" : "gap-3 lg:col-span-6"}`}>
             <div className={`aspect-[8/9] shrink-0 overflow-hidden border-2 border-royal-gold bg-background shadow-[4px_4px_0_oklch(0_0_0/80%)] ${mobile ? "h-14" : "h-40 sm:h-48"}`}>
               <img src={human.character.portrait} alt={human.name} decoding="async" className="h-full w-full object-cover object-top" />
             </div>
             <div className={`min-w-0 border-2 border-foreground bg-primary text-primary-foreground ${mobile ? "px-1 py-1" : "p5-badge px-3 py-2"}`}>
+              {largeOnlinePc && <div className="text-[10px] font-bold text-electric-yellow">ORDRE {meIdx + 1}{isHumanTurn ? " · À VOUS DE JOUER" : nextSeatId === meId ? " · SUIVANT →" : ""}</div>}
               <div className={`flex items-center gap-1 truncate font-bold ${mobile ? "text-[8px]" : "text-[10px]"}`}>
                 <Crown className="h-3 w-3 shrink-0 text-electric-yellow" /> VOUS · {human.name}
               </div>
@@ -478,7 +492,7 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
           </div>
 
           {/* Full-width hand: wrap complete cards instead of scrolling. */}
-          <div className={`order-first min-w-0 ${mobile ? "col-span-full" : "lg:col-span-12"}`}>
+          <div className={`table-hand order-first min-w-0 ${mobile ? "col-span-full" : "lg:col-span-12"}`}>
             <div className={`flex items-center justify-between font-bold tracking-widest text-muted-foreground ${mobile ? "mb-0.5 text-[9px]" : "mb-1 text-[10px]"}`}>
               <span>VOTRE MAIN</span>
               {mobile && selectedIds.length > 0 && (
@@ -519,7 +533,7 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
           </div>
 
           {/* Action Stack */}
-          <div className={mobile ? "grid grid-cols-2 gap-1" : "flex flex-col gap-2 lg:col-span-6"}>
+          <div className={`table-actions ${mobile ? "grid grid-cols-2 gap-1" : "flex flex-col gap-2 lg:col-span-6"}`}>
             <div className={`font-bold tracking-widest text-emerald-teal ${mobile ? "col-span-full text-[8px]" : "text-xs"}`}>
               {isHumanPickingExchange
                 ? "CHOISISSEZ VOS CARTES"
@@ -585,7 +599,7 @@ export function GameTable({ controller, settings, onOpenSettings, onExit }: Game
       {/* Round / Match Summary Modal */}
       {roundOver && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/85 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md border-2 border-foreground bg-background p-6 shadow-[8px_8px_0_var(--crimson)]">
+          <div className="table-results w-full max-w-md border-2 border-foreground bg-background p-6 shadow-[8px_8px_0_var(--crimson)]">
             <p className="text-[11px] font-bold tracking-[0.2em] text-electric-yellow">
               {round >= totalRounds ? "CLASSEMENT FINAL" : `MANCHE ${round} / ${totalRounds}`}
             </p>

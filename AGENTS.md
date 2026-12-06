@@ -38,3 +38,4 @@ use the editor.
 - GameTable renders a `TableController` (view + actions); solo (`SoloGame`) and online (`MultiplayerLobby`) both drive it through `src/game/match.ts`, so game rules live in one place.
 - Match totals are always the sum of `roundScores` (via `totalScore`/`rankPlayersByScore` in engine.ts); a fallen Magnat scores 0 for that round only, so earlier points are never wiped.
 - The 11th character (`CUSTOM_ID`) carries its nickname and a downscaled JPEG data-URL portrait inside the seat/match state (`custom`), kept locally in localStorage; this shares it online without a storage bucket.
+- Scope compact desktop table styles to the online five/six-seat modifier; presentation-only seat indicators never drive match actions, preserving other layouts and game rules.
